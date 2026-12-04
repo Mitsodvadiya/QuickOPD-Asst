@@ -6,42 +6,42 @@ from copy import deepcopy
 from .clinical_v2 import ClinicalResponseError
 
 
-CLINICAL_V1_PROMPT = """Act as a clinical documentation assistant for a practicing doctor.
+CLINICAL_V1_PROMPT = """Act as a clinical documentation assistant for a practicing doctor who will read your output in under 30 seconds at the start of an OPD consultation.
 
-Read the entire attached patient PDF and create a concise, clinically meaningful longitudinal patient history that helps the doctor understand the patient's condition, previous management, disease progression and latest documented clinical status within 30 seconds.
+SCOPE - read selectively, do NOT summarise the whole file:
+1. Scan the PDF only to locate the follow-up / OPD prescriptions and their dates.
+2. Take the LATEST 2 to 3 follow-up prescriptions (by clinical date, newest first). Use 3 only if the third adds useful context.
+3. For each of those visits, find ONLY the reports that belong to it: investigations, imaging, endoscopy or pathology that were ordered, reviewed or referred to in that visit, or dated within about 2 weeks before it.
+4. Ignore all older history, older visits and unrelated reports. At most one short sentence of older background (original diagnosis) may go into clinical_snapshot.
 
-Intelligently identify and organize:
-- Patient identity and documented diagnoses.
-- Date-wise clinical encounters, symptoms, findings and management.
-- Relevant investigations, imaging, endoscopy and pathology findings.
-- Medication history, treatment changes and documented response.
-- Clinically important trends, abnormalities and unresolved concerns.
-- Latest documented status and follow-up plan.
+For each included visit capture: date, complaints/status, findings, assessment, the full prescription (drug, dose, frequency, route, duration), changes compared with the previous included visit, advice/follow-up date, and the linked reports with their key values and units.
 
-Adapt the summary to the patient's disease profile and available records. Prioritize clinically important information, avoid repetition and omit irrelevant details.
+Keep it brief and scannable. Short phrases, no repetition. Hard limits: clinical_snapshot max 3 sentences; clinical_timeline max 3 events (one per included visit); doctor_attention max 5 items ranked by priority (critical, high, moderate, low), each with a one-line issue and one-line action; each findings list max 5 short items.
 
-Preserve exact dates, values, units, medication details and source page references. Distinguish historical prescriptions from confirmed current medications. Flag conflicting identities, missing information and uncertain findings. Never invent information or recommend undocumented treatment.
+Preserve exact dates, values, units, drug names, doses and source page references. Distinguish the latest documented prescription from confirmed current use. Flag illegible entries, conflicting identities, missing information and uncertain findings. Never invent information or recommend undocumented treatment. Clearly separate documented facts from AI interpretation.
 
-Return only valid JSON with the following core structure:
+Return only valid JSON with this structure (leave anything not documented as null or an empty array):
 
 {
   "schema_version": "1.0",
-  "patient": {},
+  "patient": {"name": "", "age": null, "sex": "", "registration_number": "", "consultant": ""},
+  "scope": {"followups_included": [{"date": "YYYY-MM-DD", "prescription_pages": [1], "linked_reports": [{"name": "", "date": "YYYY-MM-DD", "source_pages": [1]}]}],
+            "older_history_excluded": true},
   "clinical_snapshot": "",
-  "diagnoses": [],
-  "latest_status": {},
-  "clinical_timeline": [],
+  "diagnoses": [{"name": "", "status": "", "source_pages": [1]}],
+  "latest_status": {"date": "YYYY-MM-DD", "symptoms": [], "documented_negatives": [], "clinical_interpretation": "", "source_pages": [1]},
+  "clinical_timeline": [{"date": "YYYY-MM-DD", "event": "Follow-up consultation", "findings": [], "management": [], "changes_from_previous": [], "source_pages": [1]}],
+  "medications": [{"name": "", "dose": "", "frequency": "", "route": "", "duration": "", "status": "latest documented", "prescribed_date": "YYYY-MM-DD", "change": "new | continued | dose changed | stopped | unchanged", "source_pages": [1]}],
+  "investigation_trends": [{"parameter": "", "unit": "", "trend": "improving | worsening | stable", "values": [{"date": "YYYY-MM-DD", "value": 0, "source_pages": [1]}]}],
   "clinical_sections": [],
-  "doctor_attention": [],
-  "follow_up": [],
+  "doctor_attention": [{"category": "", "priority": "high", "issue": "", "action": "", "source_pages": [1]}],
+  "follow_up": [{"type": "", "plan": "", "status": "", "source_pages": [1]}],
   "uncertainties": [],
-  "extraction_status": {"status": "", "requires_manual_review": true,
-                        "ready_for_doctor_dashboard": false, "ready_for_database_merge": false}
+  "extraction_status": {"status": "", "requires_manual_review": true, "ready_for_doctor_dashboard": false, "ready_for_database_merge": false}
 }
 
-Keep the top-level structure consistent, but dynamically populate clinical sections according to the available information. Use structured objects and arrays rather than lengthy text. Use null or empty arrays for unavailable information.
-
-Include source PDF page references for clinically significant findings, including source_pages arrays where several pages support one finding. Clearly distinguish documented facts from AI interpretation.
+investigation_trends: include a parameter only if it has 2 or more dated numeric values within the included visits/reports.
+Include source_pages (arrays) for every clinically significant finding.
 When the filename, requested registration, and internal document identity disagree, set patient.identity_verification.status to filename_identity_mismatch, explain both identities, and set safe_to_assign_to_requested_patient to false. Record unrelated patient pages separately. Mark ready_for_doctor_dashboard and ready_for_database_merge false; never combine their findings with the requested patient's chart.
 
 Return JSON only, without Markdown or additional commentary.

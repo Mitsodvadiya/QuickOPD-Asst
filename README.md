@@ -105,3 +105,9 @@ The browser test uses synthetic records and requires Playwright Chromium. The ra
 ## Later Google Drive integration
 
 The folder ID is `1YcCp1Kj_QQPtIO_an7pdcopzmRLxt9Xc`, with filenames `REGISTRATION.pdf`. Google OAuth is on hold. Replace the PDF lookup adapter only after the Google OAuth backend and admin authorization are ready; never expose Google refresh tokens in frontend code.
+
+## Docker quick start (no Python needed)
+
+Double-click **start.bat** (or run `powershell -ExecutionPolicy Bypass -File start.ps1`). It opens a dedicated Chrome window on chatgpt.com (remote-debugging port 9223, profile kept in `%LocalAppData%\QuickOPD`), builds/starts the backend in Docker, and opens http://127.0.0.1:8010. Sign in to ChatGPT once in that Chrome window; the login is remembered. `stop.bat` stops the container.
+
+The container reaches Chrome through `CHROME_CDP_ENDPOINT=http://host.docker.internal:9223` (set in `.env`). When you press **Generate history with GPT**, the app opens a new ChatGPT tab, attaches the PDF, writes the prompt, sends it and reads the reply. The header chip shows whether Chrome is connected.

@@ -4,6 +4,8 @@ from __future__ import annotations
 import hashlib
 import json
 import secrets
+import shutil
+import tempfile
 import time
 from pathlib import Path
 
@@ -15,6 +17,9 @@ from .clinical import parse_clinical_response
 from .clinical_v2 import ClinicalResponseError, load_stored_summary
 from .gpt_browser import BrowserProcessingError
 from .sources import MAX_FILE_BYTES, MAX_FILE_MB
+
+
+DRIVE_CACHE = Path(tempfile.gettempdir()) / "quickopd_drive_cache"
 
 
 class SourceSummaryRequest(BaseModel):
@@ -54,13 +59,36 @@ def register_source_history(app, connection, require_admin, check_origin, source
 
     app.router.add_event_handler("startup", recover_interrupted_jobs)
 
+    def drive_copy(match) -> Path | None:
+        """Drive PDFs are downloaded once to a temporary folder (original file name kept, because the
+        ChatGPT attachment is identified by it) and re-used until the Drive file changes."""
+        safe_name = Path(match.name).name
+        if not safe_name.lower().endswith(".pdf"):
+            return None
+        stamp = hashlib.sha256(f"{match.id}|{match.modified}".encode()).hexdigest()[:20]
+        folder = DRIVE_CACHE / stamp
+        target = folder / safe_name
+        if not target.is_file():
+            try:
+                data = source.read(match)
+            except Exception:
+                raise HTTPException(502, "Could not download the PDF from Google Drive")
+            if not data.startswith(b"%PDF-"):
+                return None
+            for old in DRIVE_CACHE.glob("*"):          # keep only the newest copies
+                if old.is_dir() and time.time() - old.stat().st_mtime > 6 * 3600:
+                    shutil.rmtree(old, ignore_errors=True)
+            folder.mkdir(parents=True, exist_ok=True)
+            tmp = folder / (safe_name + ".part")
+            tmp.write_bytes(data)
+            tmp.replace(target)
+        return target
+
     def selected_pdf(registration: str, file_id: str) -> tuple[Path, str]:
-        if source.kind != "local":
-            raise HTTPException(422, "Clinical history currently supports local PDFs only")
         match = next((file for file in source.find(registration) if file.id == file_id), None)
         if not match:
             raise HTTPException(404, "PDF not found for this registration number")
-        path = safe_pdf(match.name)
+        path = safe_pdf(match.name) if source.kind == "local" else drive_copy(match)
         if not path:
             raise HTTPException(404, "Selected PDF is missing or invalid")
         if path.stat().st_size > MAX_FILE_BYTES:

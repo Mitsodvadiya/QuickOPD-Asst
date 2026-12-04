@@ -6,9 +6,13 @@ and a permitted, signed-in ChatGPT profile. Never read or export cookies/tokens.
 """
 from __future__ import annotations
 
+import ipaddress
+import os
 import re
+import socket
 import time
 from pathlib import Path
+from urllib.parse import urlsplit, urlunsplit
 
 from .clinical import build_clinical_history_prompt
 
@@ -72,11 +76,54 @@ class BrowserProcessingError(RuntimeError):
     pass
 
 
-def _resolve_endpoint(endpoint: str) -> str:
-    """Return an explicit CDP endpoint or read Chrome's DevToolsActivePort."""
-    if endpoint != "auto":
+def _ip_endpoint(endpoint: str) -> str:
+    """Chrome's DevTools HTTP server rejects Host headers that are not an IP or
+    localhost, so a Docker hostname such as host.docker.internal is resolved first."""
+    parts = urlsplit(endpoint)
+    host = parts.hostname or ""
+    if parts.scheme not in ("http", "https") or host in ("", "localhost"):
         return endpoint
-    port_file = Path.home() / "AppData/Local/Google/Chrome/User Data/DevToolsActivePort"
+    try:
+        ipaddress.ip_address(host)
+        return endpoint
+    except ValueError:
+        pass
+    try:
+        ip = socket.gethostbyname(host)
+    except OSError as exc:
+        raise BrowserProcessingError(f"Cannot resolve Chrome host '{host}'") from exc
+    return urlunsplit(parts._replace(netloc=f"{ip}:{parts.port}" if parts.port else ip))
+
+
+def chrome_status(endpoint: str) -> dict:
+    """Quick, non-invasive check that the operator's Chrome is reachable."""
+    import json
+    import urllib.request
+
+    try:
+        if endpoint == "auto":
+            ws = urlsplit(_resolve_endpoint(endpoint))
+            socket.create_connection((ws.hostname, ws.port), timeout=3).close()
+            return {"connected": True, "browser": "Chrome (your signed-in profile)"}
+        url = _ip_endpoint(endpoint).rstrip("/") + "/json/version"
+        with urllib.request.urlopen(url, timeout=3) as resp:
+            info = json.load(resp)
+        return {"connected": True, "browser": info.get("Browser", "Chrome")}
+    except Exception:
+        return {"connected": False, "browser": ""}
+
+
+def _resolve_endpoint(endpoint: str) -> str:
+    """Return an explicit CDP endpoint, or Chrome's own debugging port for the signed-in profile.
+
+    In Docker, start.ps1 copies Chrome's DevToolsActivePort (port + path only, no profile data)
+    to data/chrome_endpoint.txt and the host is CHROME_HOST (default host.docker.internal).
+    """
+    if endpoint != "auto":
+        return _ip_endpoint(endpoint)
+    handoff = Path(os.getenv("CHROME_ENDPOINT_FILE", "data/chrome_endpoint.txt"))
+    port_file = handoff if handoff.is_file() else (
+        Path.home() / "AppData/Local/Google/Chrome/User Data/DevToolsActivePort")
     try:
         port, socket_path = port_file.read_text(encoding="utf-8").splitlines()[:2]
         if not port.isdecimal() or not socket_path.startswith("/devtools/browser/"):
@@ -85,7 +132,12 @@ def _resolve_endpoint(endpoint: str) -> str:
         raise BrowserProcessingError(
             "Chrome remote debugging is unavailable; enable it at chrome://inspect/#remote-debugging"
         ) from exc
-    return f"ws://127.0.0.1:{port}{socket_path}"
+    host = os.getenv("CHROME_HOST", "127.0.0.1")
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        host = socket.gethostbyname(host)
+    return f"ws://{host}:{port}{socket_path}"
 
 
 def _dismiss_popups(page) -> None:

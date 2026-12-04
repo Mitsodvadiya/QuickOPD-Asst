@@ -1,11 +1,40 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Patient Memory Admin</title><link rel="stylesheet" href="/assets/clinical.css">
-<style>
-:root{font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;color:#183348;background:#f4f8fb}*{box-sizing:border-box}body{margin:0}button,input{font:inherit}button{cursor:pointer}.hidden{display:none!important}.auth-layout{min-height:100vh;background:linear-gradient(130deg,#103247,#166e72);display:grid;place-items:center;padding:20px}.card{background:white;border:1px solid #dce8ee;border-radius:16px;box-shadow:0 12px 35px #16385012}.auth-card{width:min(460px,100%);padding:35px}.logo{font-size:19px;font-weight:800;color:#164352;margin-bottom:25px}.logo .mark{display:inline-grid;place-items:center;background:#178c90;color:white;border-radius:10px;width:37px;height:37px;margin-right:8px}h1{font-size:30px;letter-spacing:-.04em;line-height:1.15;margin:0 0 10px}p{color:#6b8191}label{display:block;font-weight:650;font-size:13px;color:#435e70;margin:15px 0 7px}input{width:100%;background:white;border:1px solid #cadce3;border-radius:10px;padding:12px 13px;color:#123047}input:focus{outline:3px solid #a9e2e3}button{border:0;border-radius:10px;padding:13px 18px;font-weight:700}.primary{background:#117f83;color:white}.primary:hover{background:#0a686e}.secondary{background:#eaf3f5;color:#206c76}.tabs{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:4px;background:#edf3f5;border-radius:11px;margin:24px 0}.tabs button{background:transparent;color:#638090}.tabs button.active{background:white;color:#176b72;box-shadow:0 1px 5px #10283015}.full{width:100%;margin-top:20px}.message{padding:12px 14px;border-radius:9px;margin:15px 0;background:#fff4e7;color:#85561d;font-size:13px}.message.ok{background:#e9f8f1;color:#216d51}.page{min-height:100vh}.top{background:#123145;color:white;padding:18px max(24px,calc((100% - 1180px)/2));display:flex;align-items:center;justify-content:space-between}.top strong{font-size:18px}.top button{background:#244e60;color:white;padding:9px 14px}.main{max-width:1180px;margin:0 auto;padding:45px 24px}.lead{margin-top:5px;margin-bottom:30px}.grid{display:grid;grid-template-columns:minmax(280px,380px) 1fr;gap:22px}.panel{padding:25px}.panel h2{font-size:18px;margin:0 0 15px}.hint{font-size:13px;color:#8298a6}.result{margin-top:22px;padding:16px;border-radius:10px;background:#f2f9fa;border:1px solid #d9edf0}.result strong{display:block}.result small{color:#668594}.view{min-height:520px;padding:0;overflow:hidden;display:flex;flex-direction:column}.view-head{padding:20px 23px;border-bottom:1px solid #e3edf1;display:flex;align-items:center;justify-content:space-between}.view-head h2{margin:0;font-size:18px}.empty{flex:1;display:grid;place-items:center;text-align:center;padding:40px;color:#7c91a0}.empty .symbol{font-size:50px;color:#74a9b2}iframe{border:0;width:100%;min-height:560px;flex:1}.subtle{font-size:12px;color:#8da0aa}.actions{display:flex;gap:8px;margin-top:14px}.actions button{font-size:13px;padding:10px 12px}@media(max-width:780px){.grid{grid-template-columns:1fr}.main{padding:24px 16px}.top{padding:16px}.view{min-height:460px}}
-.clinical-panel{margin-top:24px;padding:26px}.clinical-controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:16px 0}.clinical-controls label{display:inline;font-size:13px;margin:0}.clinical-controls input{width:auto}.status{font-size:13px;color:#6e8996}.visit{border-left:3px solid #188c90;padding:5px 0 17px 20px;margin:17px 0}.visit h3{margin:0 0 12px;font-size:16px}.visit h4{font-size:13px;color:#42717a;margin:13px 0 5px}.visit ul{padding-left:19px;margin:4px 0}.visit li{margin:7px 0}.evidence-page{color:#6c8c9c;font-size:12px}.warning{color:#996229}.summary-note{background:#fff7e9;color:#795728;border-radius:8px;padding:12px;font-size:13px}
-.file-choices{display:grid;gap:7px;margin-top:10px}.file-choices button{text-align:left;overflow-wrap:anywhere}.file-choices button.primary{background:#117f83;color:white}</style></head><body>
-<section class="auth-layout" id="authView"><div class="card auth-card"><div class="logo"><span class="mark">✚</span>Patient Memory Admin</div><h1 id="authTitle">Welcome back</h1><p>Secure local access to patient PDF records.</p><div class="tabs"><button type="button" id="loginTab" class="active">Sign in</button><button type="button" id="signupTab">Sign up</button></div><form id="authForm"><div id="nameGroup" class="hidden"><label for="name">Full name</label><input id="name" autocomplete="name"></div><label for="email">Work email</label><input id="email" type="email" required autocomplete="email"><label for="password">Password (12 characters minimum)</label><input id="password" type="password" minlength="12" required autocomplete="current-password"><div id="keyGroup" class="hidden"><label for="key">Administrator setup key</label><input id="key" type="password" autocomplete="off"><p class="hint">Configured locally in your .env file. Required to create accounts.</p></div><button type="submit" class="primary full" id="submitAuth">Sign in</button></form><div class="message hidden" role="status" id="authMessage"></div><p class="hint">Run on localhost. Never expose this development server directly to the internet.</p></div></section>
-<section class="page hidden" id="dashboard"><header class="top"><strong>✚ &nbsp; Patient Memory Admin</strong><div><a href="/files" style="color:#bfe3e6;margin-right:18px">Find files</a><a href="/inbox" style="color:#bfe3e6;margin-right:18px">Doctor inbox</a><span id="adminName" style="margin-right:15px"></span><button id="logout">Sign out</button></div></header><main class="main"><h1>Patient document retrieval</h1><p class="lead">Search PDFs by registration number and view a matching document.</p><div class="grid"><article class="card panel"><h2>Find patient PDFs</h2><form id="searchForm"><label for="registration">Patient registration number</label><input id="registration" placeholder="e.g. 213862" pattern="[A-Za-z0-9_-]{3,30}" required autocomplete="off"><button class="primary full" type="submit">Search PDFs</button></form><div class="message hidden" id="searchMessage" role="status"></div><div class="result hidden" id="result"><strong id="resultName"></strong><small id="resultFile"></small><div id="fileChoices" class="file-choices"></div><div class="actions"><button type="button" class="primary" id="openPdf">View PDF</button><button type="button" class="secondary" id="openNew">Open in new tab</button></div></div><p class="hint">Searches exact-number and REG_... PDF names in the configured file source. Select a local PDF to view or generate a draft history.</p></article><article class="card view"><div class="view-head"><h2>PDF viewer</h2><span class="subtle" id="viewerLabel">No document selected</span></div><div class="empty" id="empty"><div><div class="symbol">▤</div><strong>Ready to preview a patient PDF</strong><p>Search and select an available document to open it securely.</p></div></div><iframe class="hidden" id="pdfFrame" title="Patient PDF preview" referrerpolicy="no-referrer"></iframe></article></div></main></section>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>QuickOPD · Patient Memory</title><link rel="stylesheet" href="/assets/clinical.css"></head><body>
+<section class="auth-layout" id="authView"><div class="auth-card card">
+ <div class="brand"><span class="brand-mark">✚</span><span>QuickOPD</span></div>
+ <h1 id="authTitle">Welcome back</h1><p class="auth-sub">Secure access to patient records and clinical briefs.</p>
+ <div class="tabs"><button type="button" id="loginTab" class="active">Sign in</button><button type="button" id="signupTab">Sign up</button></div>
+ <form id="authForm"><div id="nameGroup" class="hidden"><label for="name">Full name</label><input id="name" autocomplete="name"></div>
+  <label for="email">Work email</label><input id="email" type="email" required autocomplete="email">
+  <label for="password">Password <span class="muted-label">(12+ characters)</span></label><input id="password" type="password" minlength="12" required autocomplete="current-password">
+  <div id="keyGroup" class="hidden"><label for="key">Administrator setup key</label><input id="key" type="password" autocomplete="off"><p class="hint">Set in your .env file. Required to create accounts.</p></div>
+  <button type="submit" class="primary full" id="submitAuth">Sign in</button></form>
+ <div class="message hidden" role="status" id="authMessage"></div>
+ <p class="hint">Local deployment · do not expose this server to the internet.</p></div></section>
+
+<section class="app hidden" id="dashboard">
+ <header class="appbar"><a class="brand" href="/"><span class="brand-mark">✚</span><span>QuickOPD</span></a>
+  <nav class="appnav"><a class="active" href="/">Patient brief</a><a href="/files">Find files</a><a href="/inbox">Doctor inbox</a></nav>
+  <div class="appbar-right"><span class="gpt-chip" id="gptChip" title="Chrome session used for ChatGPT"><i></i><span>ChatGPT: checking…</span></span>
+   <span class="avatar" id="avatar">?</span><span id="adminName" class="admin-name"></span><button id="logout" class="ghost">Sign out</button></div></header>
+ <div class="shell">
+  <aside class="rail">
+   <section class="card rail-card"><h2>Patient lookup</h2>
+    <form id="searchForm"><label for="registration">Registration number</label>
+     <div class="search-row"><input id="registration" placeholder="e.g. 8058337" pattern="[A-Za-z0-9_-]{3,30}" required autocomplete="off"><button class="primary" type="submit">Search</button></div></form>
+    <div class="message hidden" id="searchMessage" role="status"></div>
+    <div class="result hidden" id="result"><div class="result-head"><strong id="resultName"></strong><small id="resultFile"></small></div>
+     <div id="fileChoices" class="file-choices"></div>
+     <div class="actions"><button type="button" class="secondary" id="openPdf">View PDF</button><button type="button" class="secondary" id="openNew">New tab</button></div></div>
+    <p class="hint">Matches exact-number and REG_… file names in the configured source.</p></section>
+  </aside>
+  <main class="workspace" id="workspace" data-view="brief">
+   <div class="ws-bar"><div><h1>Clinical brief</h1><p class="ws-sub" id="viewerLabel">No document selected</p></div>
+    <div class="seg" id="viewSwitch" role="tablist"><button type="button" data-view="brief" class="active">Brief</button><button type="button" data-view="split">Split</button><button type="button" data-view="pdf">PDF</button></div></div>
+   <div class="ws-body"><div class="pane brief-pane" id="briefPane"></div>
+    <div class="pane pdf-pane card"><div class="empty" id="empty"><div><div class="symbol">▤</div><strong>No PDF open</strong><p>Search a patient, then choose View PDF or click any page citation.</p></div></div>
+     <iframe class="hidden" id="pdfFrame" title="Patient PDF preview" referrerpolicy="no-referrer"></iframe></div></div>
+  </main></div></section>
 <script src="/assets/clinical.js"></script>
 <script>
 let mode='login', currentPdf=null, currentPdfName='', currentFileId=null, currentSource=null, currentRegistration='';
@@ -14,7 +43,7 @@ function message(id,text,ok=false){const el=$(id);el.textContent=text;el.classLi
 async function api(path,options={}){const response=await fetch(path,{credentials:'same-origin',...options,headers:{...(options.body?{'Content-Type':'application/json'}:{}),...options.headers}});let data;try{data=await response.json()}catch{data={detail:'Unexpected response'}}if(!response.ok)throw new Error(typeof data.detail==='string'?data.detail:'Request failed');return data}
 function setMode(next){mode=next;$('authTitle').textContent=mode==='login'?'Welcome back':'Create administrator account';$('submitAuth').textContent=mode==='login'?'Sign in':'Create account';$('loginTab').classList.toggle('active',mode==='login');$('signupTab').classList.toggle('active',mode==='signup');$('nameGroup').classList.toggle('hidden',mode==='login');$('keyGroup').classList.toggle('hidden',mode==='login');$('authMessage').classList.add('hidden')}
 $('loginTab').onclick=()=>setMode('login');$('signupTab').onclick=()=>setMode('signup');
-async function refreshSession(){try{const user=await api('/api/auth/me');$('adminName').textContent=user.name;$('authView').classList.add('hidden');$('dashboard').classList.remove('hidden')}catch{$('authView').classList.remove('hidden');$('dashboard').classList.add('hidden');$('pdfFrame').src='about:blank'}}
+async function refreshSession(){try{const user=await api('/api/auth/me');$('adminName').textContent=user.name;$('avatar').textContent=(user.name||'?').trim()[0].toUpperCase();$('authView').classList.add('hidden');$('dashboard').classList.remove('hidden')}catch{$('authView').classList.remove('hidden');$('dashboard').classList.add('hidden');$('pdfFrame').src='about:blank'}}
 $('authForm').onsubmit=async event=>{event.preventDefault();const body={email:$('email').value,password:$('password').value};try{if(mode==='signup'){body.name=$('name').value;body.setup_key=$('key').value;await api('/api/auth/signup',{method:'POST',body:JSON.stringify(body)});setMode('login');message('authMessage','Account created. Sign in with your credentials.',true)}else{await api('/api/auth/login',{method:'POST',body:JSON.stringify(body)});$('password').value='';await refreshSession()}}catch(error){message('authMessage',error.message)}};
 $('logout').onclick=async()=>{try{await api('/api/auth/logout',{method:'POST'})}finally{currentPdf=null;await refreshSession()}};
 async function lookup(){
@@ -37,24 +66,24 @@ async function lookup(){
    if(!$('pdfFrame').classList.contains('hidden')){$('pdfFrame').src=currentPdf;$('viewerLabel').textContent=file.name}
    if(!$('result').classList.contains('hidden')){
     clearSummary();if(selectedPdfForHistory())loadSummary();
-    else $('summaryStatus').textContent='Clinical history currently supports local PDFs only.'
+    else $('summaryStatus').textContent='Select a PDF first.'
    }
-   $('selectedGptFile').textContent=currentSource==='local'?'GPT source PDF: '+file.name+' (only this file)':'GPT history supports local PDFs only.';
+   $('selectedGptFile').textContent='GPT source PDF: '+file.name+' (only this file)';
   };
   for(const file of data.files){const button=document.createElement('button');button.type='button';button.className='secondary';button.textContent=file.name;button.dataset.id=file.id;button.onclick=()=>select(file);choices.appendChild(button)}
   select(data.files[0]);$('result').classList.remove('hidden');
   if(selectedPdfForHistory())await loadSummary();
-  else $('summaryStatus').textContent='Clinical history currently supports local PDFs only.'
+  else $('summaryStatus').textContent='Select a PDF first.'
  }catch(error){message('searchMessage',error.message)}
 }
 $('searchForm').onsubmit=event=>{event.preventDefault();lookup()};
-$('openPdf').onclick=()=>{if(!currentPdf)return;$('empty').classList.add('hidden');$('pdfFrame').classList.remove('hidden');$('pdfFrame').src=currentPdf;$('viewerLabel').textContent=currentPdfName};
+$('openPdf').onclick=()=>{if(!currentPdf)return;setView('split');$('empty').classList.add('hidden');$('pdfFrame').classList.remove('hidden');$('pdfFrame').src=currentPdf;$('viewerLabel').textContent=currentPdfName};
 $('openNew').onclick=()=>{if(currentPdf)window.open(currentPdf,'_blank','noopener,noreferrer')};
-const clinical=document.createElement('section');clinical.className='card clinical-panel';clinical.innerHTML=`<h2>Patient clinical history</h2><p class="hint">Evidence-linked clinical memory from the selected PDF. Review every finding against its source before approval.</p><div class="clinical-selected" id="selectedGptFile">No local PDF selected for GPT.</div><div class="clinical-controls"><label><input type="checkbox" id="processConsent"> I verified this PDF belongs to the entered registration and is authorized for processing by ChatGPT</label><button type="button" class="primary" id="generateSummary">Generate history with GPT</button><button type="button" class="secondary" id="refreshSummary">Refresh</button></div><div class="status" id="summaryStatus" role="status" aria-live="polite">Select a local PDF first.</div><div id="summaryBody"></div><details id="summaryVersions" class="hidden"><summary>Previous history versions</summary><div id="summaryVersionList"></div></details><button class="secondary hidden" id="approveSummary" type="button">Mark clinically reviewed and approve</button>`;
-document.querySelector('.main').appendChild(clinical);
+const clinical=document.createElement('section');clinical.className='card clinical-panel';clinical.innerHTML=`<h2>Patient clinical history</h2><p class="hint">Evidence-linked clinical memory from the selected PDF. Review every finding against its source before approval.</p><div class="clinical-selected" id="selectedGptFile">No local PDF selected for GPT.</div><div class="clinical-controls"><label><input type="checkbox" id="processConsent"> I verified this PDF belongs to the entered registration and is authorized for processing by ChatGPT</label><button type="button" class="primary" id="generateSummary">Generate history with GPT</button><button type="button" class="secondary" id="refreshSummary">Refresh</button></div><ol class="gpt-steps" id="gptSteps"><li>Open ChatGPT &amp; attach PDF</li><li>Prompt sent · ChatGPT reading</li><li>Validating</li><li>Doctor review</li></ol><div class="gpt-help hidden" id="gptHelp"><b>ChatGPT window is not connected.</b> Close this app and start it with <b>start.bat</b> (it opens Chrome on chatgpt.com), sign in to ChatGPT once, then press Generate again.</div><div class="status" id="summaryStatus" role="status" aria-live="polite">Select a local PDF first.</div><div id="summaryBody"></div><details id="summaryVersions" class="hidden"><summary>Previous history versions</summary><div id="summaryVersionList"></div></details><button class="secondary hidden" id="approveSummary" type="button">Mark clinically reviewed and approve</button>`;
+document.getElementById('briefPane').appendChild(clinical);
 let summaryTimer=null;
 function clearSummary(){if(summaryTimer){clearInterval(summaryTimer);summaryTimer=null;}$('summaryBody').replaceChildren();$('summaryVersions').classList.add('hidden');$('summaryVersionList').replaceChildren();$('summaryStatus').textContent='Select a local PDF first.';$('approveSummary').classList.add('hidden');$('approveSummary').dataset.job=''}
-function renderSummary(summary,status){ClinicalUI.render($('summaryBody'),summary,{registration:currentRegistration,status,filename:currentPdfName})}
+function renderSummary(summary,status){ClinicalUI.render($('summaryBody'),summary,{registration:currentRegistration,status,filename:currentPdfName,fileId:currentFileId})}
 async function loadVersions(){
  if(!selectedPdfForHistory())return;
  const fileId=currentFileId,reg=currentRegistration;
@@ -71,7 +100,9 @@ async function loadVersions(){
   }
  }catch(error){$('summaryVersions').classList.add('hidden')}
 }
-function selectedPdfForHistory(){return Boolean(currentFileId&&currentRegistration&&currentSource==='local')}
+async function checkGpt(){try{const g=await api('/api/gpt/status');const ok=g.enabled&&g.connected;$('gptChip').classList.toggle('on',ok);$('gptChip').lastChild.textContent=!g.enabled?'ChatGPT: off':ok?'ChatGPT: connected':'ChatGPT: not connected';return ok}catch{return false}}
+function setSteps(status){const idx={queued:0,processing:1,validating:2,needs_review:3,approved:3}[status];document.querySelectorAll('#gptSteps li').forEach((li,i)=>{li.className=idx===undefined?'':i<idx||status==='approved'||status==='needs_review'&&i<=idx?'done':i===idx?'now':''})}
+function selectedPdfForHistory(){return Boolean(currentFileId&&currentRegistration&&['local','drive'].includes(currentSource))}
 function historyUrl(suffix){return `/api/source/files/${encodeURIComponent(currentFileId)}/${suffix}?registration=${encodeURIComponent(currentRegistration)}`}
 async function loadSummary(){
  if(!selectedPdfForHistory())return;
@@ -81,7 +112,7 @@ async function loadSummary(){
   if(fileId!==currentFileId||reg!==currentRegistration)return;
   $('selectedGptFile').textContent='GPT source PDF: '+data.filename+' (only this file)';
   $('summaryStatus').textContent=data.processing_enabled?'Status: '+data.status.replaceAll('_',' ')+(data.error?' — '+data.error:''):'GPT processing is off. Set GPT_PROCESSING_ENABLED=true and connect a signed-in Chrome session.';
-  $('approveSummary').dataset.job=data.id||'';
+  $('approveSummary').dataset.job=data.id||'';setSteps(data.status);
   $('summaryBody').replaceChildren();if(data.summary)renderSummary(data.summary,data.status);
   else if(data.status==='not_started')$('summaryBody').textContent='No clinical history has been generated for this PDF.';
   else if(data.status==='stale')$('summaryBody').textContent='The source PDF changed. Generate a new history before clinical review.';
@@ -96,6 +127,8 @@ async function loadSummary(){
 }
 $('generateSummary').onclick=async()=>{
  if(!selectedPdfForHistory()){$('summaryStatus').textContent='Select a local PDF first.';return}
+ if(!await checkGpt()){$('gptHelp').classList.remove('hidden');$('summaryStatus').textContent='Open ChatGPT first (see the note above).';return}
+ $('gptHelp').classList.add('hidden');
  if(!$('processConsent').checked){$('summaryStatus').textContent='Confirm authorized external processing before starting.';return}
  const fileId=currentFileId,reg=currentRegistration;
  try{await api(historyUrl('summary-jobs'),{method:'POST',body:JSON.stringify({confirm_external_processing:true})});if(fileId===currentFileId&&reg===currentRegistration){$('summaryStatus').textContent='Processing...';loadSummary()}}
@@ -108,5 +141,12 @@ $('approveSummary').onclick=async()=>{
  try{await api(historyUrl(`summary/${encodeURIComponent($('approveSummary').dataset.job)}/approve`),{method:'POST'});loadSummary()}
  catch(error){$('summaryStatus').textContent=error.message}
 };
-refreshSession();
+refreshSession();checkGpt();setInterval(checkGpt,15000);
+function setView(v){$('workspace').dataset.view=v;document.querySelectorAll('#viewSwitch button').forEach(b=>b.classList.toggle('active',b.dataset.view===v));
+ if(v!=='brief'&&currentPdf&&$('pdfFrame').classList.contains('hidden')){$('empty').classList.add('hidden');$('pdfFrame').classList.remove('hidden');$('pdfFrame').src=currentPdf;$('viewerLabel').textContent=currentPdfName}}
+document.querySelectorAll('#viewSwitch button').forEach(b=>b.onclick=()=>setView(b.dataset.view));
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a.clinical-evidence');if(!a||!a.href.includes('/pdf?'))return;e.preventDefault();
+ $('empty').classList.add('hidden');$('pdfFrame').classList.remove('hidden');setView('split');$('viewerLabel').textContent=currentPdfName+' · '+a.textContent;
+ const f=$('pdfFrame');f.src='about:blank';setTimeout(()=>{f.src=a.href+(a.href.includes('#')?'&':'#')+'pagemode=none'},30)});
+setView('brief');
 </script></body></html>

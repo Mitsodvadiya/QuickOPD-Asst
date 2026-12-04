@@ -28,7 +28,7 @@
   function evidence(parent, source, context) {
     if (!source || !source.source_file || !Number.isInteger(source.source_page)) return;
     const a = el('a', 'clinical-evidence', `${source.source_file} · p. ${source.source_page}`);
-    a.href = `/api/source/files/${encodeURIComponent(source.source_file)}/pdf?registration=${encodeURIComponent(context.registration)}#page=${source.source_page}`;
+    a.href = `/api/source/files/${encodeURIComponent(context.fileId || source.source_file)}/pdf?registration=${encodeURIComponent(context.registration)}#page=${source.source_page}`;
     a.target = '_blank'; a.rel = 'noopener noreferrer';
     a.title = source.source_excerpt ? `Source excerpt: ${source.source_excerpt}` : 'Open original PDF page';
     add(parent, a);
@@ -414,6 +414,191 @@
     const label = field.split('_').map(word => acronym[word] || word[0].toUpperCase() + word.slice(1)).join(' ');
     return [label, `${value}${unit ? ' ' + unit : ''}`];
   }
+  /* ---- Adaptive data helpers: any series of {date, value} becomes a chart ---- */
+  const toNumber = value => {
+    if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+    const match = /[-+]?\d[\d,]*\.?\d*/.exec(String(value ?? ''));
+    if (!match) return null;
+    const n = Number(match[0].replace(/,/g, ''));
+    return Number.isFinite(n) ? n : null;
+  };
+  function collectTrends(summary) {
+    const out = [];
+    for (const trend of array(summary.investigation_trends)) {
+      const points = array(trend.values).map(v => ({date: v.date, value: toNumber(v.value), source: v}))
+        .filter(p => p.value !== null);
+      if (points.length >= 2) out.push({name: trend.parameter || 'Parameter', unit: trend.unit || '', note: trend.trend, points, context: trend});
+    }
+    for (const points of computeTrends(summary.investigations))
+      out.push({name: points[0].name, unit: points[0].unit, points: points.map(p => ({date: p.date, value: p.value, source: p.source})), context: null});
+    for (const t of out) {
+      const dated = t.points.every(p => /^\d{4}-\d{2}-\d{2}$/.test(p.date || ''));
+      if (dated) t.points.sort((a, b) => a.date.localeCompare(b.date));
+      t.dated = dated;
+    }
+    return out;
+  }
+  function niceTicks(min, max, count = 4) {
+    if (min === max) { const pad = Math.abs(min) * .1 || 1; min -= pad; max += pad; }
+    const raw = (max - min) / count, mag = 10 ** Math.floor(Math.log10(raw));
+    const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(v => v >= raw);
+    const lo = Math.floor(min / step) * step, hi = Math.ceil(max / step) * step, ticks = [];
+    for (let v = lo; v <= hi + step / 2; v += step) ticks.push(Number(v.toFixed(6)));
+    return ticks;
+  }
+  function lineChart(parent, trend) {
+    const W = 960, H = 230, L = 70, R = 16, T = 14, B = 34;
+    const svg = add(parent, svgElement('svg', {viewBox: `0 0 ${W} ${H}`, class: 'clinical-chart', role: 'img',
+      'aria-label': `${trend.name} trend, ${trend.points.length} measurements`}));
+    const ticks = niceTicks(Math.min(...trend.points.map(p => p.value)), Math.max(...trend.points.map(p => p.value)));
+    const lo = ticks[0], hi = ticks.at(-1);
+    const times = trend.dated ? trend.points.map(p => Date.parse(p.date + 'T00:00:00Z')) : trend.points.map((_, i) => i);
+    const t0 = Math.min(...times), t1 = Math.max(...times);
+    const x = i => L + (t1 === t0 ? (W - L - R) / 2 : (times[i] - t0) / (t1 - t0) * (W - L - R));
+    const y = v => T + (hi - v) / (hi - lo || 1) * (H - T - B);
+    for (const tick of ticks) {
+      add(svg, svgElement('line', {x1: L, x2: W - R, y1: y(tick), y2: y(tick), class: 'clinical-grid'}));
+      const label = add(svg, svgElement('text', {x: L - 8, y: y(tick) + 4, 'text-anchor': 'end', class: 'clinical-tick'}));
+      label.textContent = `${tick}${trend.unit ? ' ' + trend.unit : ''}`;
+    }
+    add(svg, svgElement('path', {d: trend.points.map((p, i) => `${i ? 'L' : 'M'}${x(i)} ${y(p.value)}`).join(' '), class: 'clinical-line'}));
+    trend.points.forEach((p, i) => {
+      const dot = add(svg, svgElement('circle', {cx: x(i), cy: y(p.value), r: 4.5, class: 'clinical-dot'}));
+      add(dot, svgElement('title', {})).textContent = `${dateLabel(p.date)}: ${p.value}${trend.unit ? ' ' + trend.unit : ''}`;
+      const edge = i === 0 ? 'start' : i === trend.points.length - 1 ? 'end' : 'middle';
+      if (trend.points.length <= 6 || i === 0 || i === trend.points.length - 1) {
+        const label = add(svg, svgElement('text', {x: x(i), y: H - 10, 'text-anchor': edge, class: 'clinical-tick'}));
+        label.textContent = p.date ? dateLabel(p.date).replace(/ \d{4}$/, '') : '#' + (i + 1);
+      }
+    });
+  }
+  function renderQuickOverview(container, summary, context) {
+    const box = add(container, el('section', 'clinical-quick'));
+    add(box, el('div', 'clinical-eyebrow', 'QUICK OVERVIEW'));
+    if (v1Present(summary.clinical_snapshot)) add(box, el('p', 'clinical-quick-lead', summary.clinical_snapshot));
+    const nameOf = x => typeof x === 'string' ? x : x?.name || x?.text || '';
+    const dates = [...array(summary.scope?.followups_included).map(v => v.date),
+      ...array(summary.clinical_timeline).map(e => e?.date)].filter(Boolean).sort();
+    const meds = array(summary.medications).map(m => typeof m === 'string' ? {name: m} : m || {});
+    const latestMeds = meds.filter(m => /latest documented/i.test(m.status || ''));
+    const medList = (latestMeds.length ? latestMeds : meds).map(m => [m.name, m.dose].filter(Boolean).join(' ')).filter(Boolean);
+    const next = array(summary.follow_up)[0];
+    const facts = [
+      ['Diagnosis', nameOf(array(summary.diagnoses)[0])],
+      ['Last visit', dates.length ? dateLabel(dates.at(-1)) : ''],
+      ['Latest prescription', medList.length ? medList.slice(0, 3).join(', ') + (medList.length > 3 ? ` +${medList.length - 3} more` : '') : ''],
+      ['Next follow-up', next ? (typeof next === 'string' ? next : next.plan || next.description || next.text || '') : '']
+    ].filter(([, v]) => v);
+    if (facts.length) {
+      const grid = add(box, el('div', 'clinical-quick-facts'));
+      for (const [label, value] of facts) {
+        const item = add(grid, el('div', 'clinical-quick-fact'));
+        add(item, el('small', 'clinical-muted', label));
+        add(item, el('strong', '', value));
+      }
+    }
+    const trends = collectTrends(summary);
+    if (trends.length) {
+      const row = add(box, el('div', 'clinical-quick-trends'));
+      for (const t of trends) {
+        const first = t.points[0].value, last = t.points.at(-1).value;
+        const arrow = last > first ? '↑' : last < first ? '↓' : '→';
+        add(row, el('span', 'clinical-chip', `${t.name} ${first} ${arrow} ${last}${t.unit ? ' ' + t.unit : ''}`));
+      }
+    }
+    const rank = {critical: 0, high: 1, moderate: 2, low: 3};
+    const alerts = array(summary.doctor_attention).map(a => typeof a === 'string' ? {issue: a} : a || {})
+      .sort((a, b) => (rank[a.priority] ?? 4) - (rank[b.priority] ?? 4)).slice(0, 3);
+    if (alerts.length) {
+      add(box, el('h4', 'clinical-quick-h', 'Needs your attention'));
+      for (const alert of alerts) {
+        const row = add(box, el('div', 'clinical-quick-alert clinical-prio-' + (alert.priority || 'none')));
+        add(row, el('span', 'clinical-prio', alert.priority || 'review'));
+        const text = add(row, el('div'));
+        add(text, el('strong', '', alert.issue || alert.category || 'Review point'));
+        if (alert.action) add(text, el('small', 'clinical-muted', alert.action));
+        v1Sources(row, alert, context);
+      }
+    } else add(box, el('p', 'clinical-muted', 'No attention points were flagged in the extraction.'));
+  }
+  function renderScope(overview, summary, context) {
+    const visits = array(summary.scope?.followups_included);
+    if (!visits.length) return;
+    const section = v1Card(overview, 'Based on the latest follow-up visits', true);
+    section.classList.add('clinical-scope');
+    for (const visit of visits) {
+      const row = add(section, el('div', 'clinical-scope-visit'));
+      add(row, el('strong', '', dateLabel(visit.date)));
+      const reports = array(visit.linked_reports);
+      add(row, el('span', 'clinical-muted', reports.length
+        ? 'Reports: ' + reports.map(r => [r.name, r.date ? dateLabel(r.date) : null].filter(Boolean).join(' · ')).join('; ')
+        : 'No linked reports found'));
+      v1Sources(row, {source_pages: visit.prescription_pages}, context);
+    }
+    if (summary.scope?.older_history_excluded) add(section, el('small', 'clinical-muted', 'Older history was intentionally not summarised. Open the PDF for earlier records.'));
+  }
+  function renderOverviewExtras(overview, summary, context) {
+    // Stat tiles
+    const events = array(summary.clinical_timeline);
+    const files = new Set(), collect = value => {
+      if (!value || typeof value !== 'object') return;
+      if (value.source_file) files.add(value.source_file);
+      for (const child of Object.values(value)) if (child && typeof child === 'object') collect(child);
+    };
+    collect(summary);
+    const reviewPoints = array(summary.doctor_attention).length + array(summary.uncertainties).length;
+    const tiles = add(add(overview, el('section', 'clinical-card clinical-wide clinical-tiles-card')), el('div', 'clinical-tiles'));
+    for (const [label, value] of [['Clinical records', events.length], ['Documents', files.size || (context.filename ? 1 : 0)], ['Review points', reviewPoints]]) {
+      const tile = add(tiles, el('div', 'clinical-tile'));
+      add(tile, el('small', 'clinical-muted', label));
+      add(tile, el('strong', '', String(value)));
+    }
+    // Timeline preview (latest first, expandable)
+    if (events.length) {
+      const section = v1Card(overview, 'Clinical timeline', true);
+      const sorted = [...events].map(e => typeof e === 'string' ? {event: e} : e || {})
+        .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+      sorted.slice(0, 4).forEach((event, index) => {
+        const detail = add(section, el('details', 'clinical-v1-event clinical-preview-event'));
+        detail.open = index === 0;
+        const head = add(detail, el('summary'));
+        add(head, el('time', '', dateLabel(event.date)));
+        add(head, el('strong', '', event.event || event.title || 'Documented event'));
+        const lead = array(event.findings)[0] || array(event.management)[0];
+        if (lead) add(detail, el('p', 'clinical-v1-prose', typeof lead === 'string' ? lead : lead.text));
+        v1List(detail, array(event.findings).slice(1));
+        v1Sources(detail, event, context);
+      });
+      if (sorted.length > 4) add(section, el('small', 'clinical-muted', `${sorted.length - 4} earlier events in the Timeline tab`));
+    }
+    // Trend charts
+    const trends = collectTrends(summary);
+    if (trends.length) {
+      const section = v1Card(overview, 'Investigation trends', true);
+      for (const trend of trends) {
+        const block = add(section, el('div', 'clinical-trend'));
+        add(block, el('h4', '', `${trend.name}${trend.unit ? ' · ' + trend.unit : ''}${trend.note ? ' · ' + trend.note : ''}`));
+        lineChart(block, trend);
+        const sources = add(block, el('div', 'clinical-trend-values'));
+        for (const p of trend.points) v1Sources(sources, p.source, context);
+      }
+    }
+  }
+  function renderOverviewMedications(overview, summary, context) {
+    const meds = array(summary.medications).map(m => typeof m === 'string' ? {name: m} : m || {});
+    const latest = meds.filter(m => /latest documented/i.test(m.status || ''));
+    const shown = (latest.length ? latest : meds).slice(0, 6);
+    if (!shown.length) return;
+    const section = v1Card(overview, 'Latest documented medications', true);
+    for (const med of shown) {
+      const row = add(section, el('div', 'clinical-v1-item'));
+      add(row, el('strong', '', [med.name, med.dose].filter(Boolean).join(' — ') || 'Medication'));
+      const meta = [med.frequency, med.route, med.duration].filter(Boolean).join(' · ');
+      if (meta) add(row, el('p', 'clinical-muted', meta));
+      v1Sources(row, med, context);
+    }
+    add(section, el('small', 'clinical-muted', 'Confirm dose against the original prescription. A latest prescription does not confirm current use.'));
+  }
   function renderV1LatestDetails(parent, status, context) {
     const section = v1Card(parent, 'Latest documented status', true);
     if (status.date) add(section, el('p', 'clinical-muted', dateLabel(status.date)));
@@ -448,7 +633,7 @@
     const held = v1IdentityHold(summary);
     const header = add(container, el('section', 'clinical-header clinical-v1-header'));
     const identity = add(header, el('div'));
-    add(identity, el('div', 'clinical-eyebrow', held ? 'UNASSIGNED DOCUMENT PREVIEW' : 'PATIENT CLINICAL HISTORY'));
+    add(identity, el('div', 'clinical-eyebrow', held ? 'UNASSIGNED DOCUMENT PREVIEW' : 'QUICKOPD · CLINICAL MEMORY'));
     add(identity, el('h2', '', patient.name || `Registration ${context.registration}`));
     const demographics = [patient.age ? `${patient.age} years` : null, patient.sex,
       patient.registration_number ? `Reg. ${patient.registration_number}` : null, patient.consultant,
@@ -468,6 +653,7 @@
       v1Sources(warning, verification, context);
     } else add(container, el('p', 'clinical-review', 'Check this extracted history against the original PDF before clinical approval.'));
 
+    if (!held) renderQuickOverview(container, summary, context);
     const tabs = add(container, el('div', 'clinical-v1-tabs'));
     tabs.setAttribute('role', 'tablist'); tabs.setAttribute('aria-label', 'Clinical history sections');
     const panels = [];
@@ -486,10 +672,8 @@
       return add(target, el('div', 'clinical-dashboard'));
     }
     const overview = panel('overview', 'Overview');
-    if (v1Present(summary.clinical_snapshot)) {
-      const section = v1Card(overview, 'Clinical snapshot', true);
-      add(section, el('p', 'clinical-v1-prose', summary.clinical_snapshot));
-    }
+    renderScope(overview, summary, context);
+    renderOverviewExtras(overview, summary, context);
     const status = summary.latest_status || {};
     const currentLabs = status.latest_laboratory_results || {};
     const olderCbc = status.last_available_cbc || {};
@@ -520,6 +704,7 @@
       v1Sources(section, currentLabs, context);
       v1Sources(section, olderCbc, context);
     }
+    renderOverviewMedications(overview, summary, context);
     if (array(summary.diagnoses).length) {
       const section = v1Card(overview, 'Documented diagnoses');
       for (const entry of summary.diagnoses) {
@@ -535,7 +720,7 @@
       }
     }
     if (array(summary.doctor_attention).length) {
-      const section = v1Card(overview, 'Doctor attention');
+      const section = v1Card(overview, 'Doctor attention', true);
       const priorities = {critical:0, high:1, moderate:2, low:3};
       const alerts = [...summary.doctor_attention].sort((a,b) => (priorities[a.priority] ?? 4) - (priorities[b.priority] ?? 4));
       for (const entry of alerts) {
@@ -678,7 +863,7 @@
     }
     if (!body.childElementCount) add(body, el('p', 'clinical-review', 'No source-backed clinical sections were available. Review the PDF.'));
   }
-  const api = {render, visibleComponents, computeTrends, sortedEvents};
+  const api = {collectTrends, toNumber, render, visibleComponents, computeTrends, sortedEvents};
   root.ClinicalUI = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

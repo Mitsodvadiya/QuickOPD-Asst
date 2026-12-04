@@ -29,7 +29,7 @@ class ClinicalProcessingTests(unittest.TestCase):
         prompt = build_clinical_history_prompt("8058337", 4, ["REG_8058337.pdf"])
         self.assertIn('"schema_version": "1.0"', prompt)
         self.assertNotIn('"schema_version":"2.0"', prompt)
-        self.assertIn('Act as a clinical documentation assistant for a practicing doctor.', prompt)
+        self.assertIn('LATEST 2 to 3 follow-up prescriptions', prompt)
         self.assertIn("Expected registration number: 8058337", prompt)
         self.assertIn("Supplied PDF file(s): REG_8058337.pdf", prompt)
         with self.assertRaises(ValueError):

@@ -21,7 +21,7 @@ from pypdf import PdfReader
 
 from .clinical import parse_clinical_response
 from .clinical_v2 import ClinicalResponseError, load_stored_summary
-from .gpt_browser import extract_with_browser
+from .gpt_browser import chrome_status, extract_with_browser
 from .indexing import inspect_pdf
 from .inbox import MetaMessenger, SimulatedMessenger, register_inbox
 from .source_history import register_source_history
@@ -274,6 +274,11 @@ def create_app(db_path: Path | None = None, pdf_directory: Path | None = None, s
     @app.get("/api/auth/me")
     def me(admin=Depends(require_admin)):
         return {"id": admin["id"], "name": admin["name"], "email": admin["email"]}
+
+    @app.get("/api/gpt/status")
+    def gpt_status(admin=Depends(require_admin)):
+        endpoint = os.getenv("CHROME_CDP_ENDPOINT", "http://127.0.0.1:9222")
+        return {"enabled": processing_enabled, **chrome_status(endpoint)}
 
     @app.post("/api/patients", status_code=201)
     def register_patient(payload: PatientCreate, request: Request, admin=Depends(require_admin)):
